@@ -18,6 +18,7 @@ from holographic_memory import VectorIndex
 from benchmark.dataset_io import download, xbin_mmap
 from benchmark.datasets import DATASETS, download_accelerated
 from neurips23.ood.base import BaseOODANN
+from neurips23.ood.hms.learn_io import normalize_cropped_xbin
 
 LEARN_URL = "https://storage.yandexcloud.net/yandex-research/ann-datasets/T2I/query.learn.50M.fbin"
 METRICS = {"ip": "ip", "euclidean": "euclidean", "angular": "angular"}
@@ -66,7 +67,14 @@ class HMS(BaseOODANN):
             return None
         path = os.path.join(index_dir, f"learn.{rows}.fbin")
         if not os.path.exists(path):
-            download(LEARN_URL, path, max_size=8 + rows * ds.d * 4)
+            partial = path + ".partial"
+            if os.path.exists(partial):
+                os.remove(partial)
+            download(LEARN_URL, partial, max_size=8 + rows * ds.d * 4)
+            normalize_cropped_xbin(partial, rows, ds.d, 50_000_000)
+            os.replace(partial, path)
+        else:
+            normalize_cropped_xbin(path, rows, ds.d, 50_000_000)
         learn = xbin_mmap(path, dtype="float32", maxn=rows)
         assert learn.shape == (rows, ds.d), learn.shape
         return learn
